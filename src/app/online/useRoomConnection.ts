@@ -53,6 +53,7 @@ export interface RoomConnection {
   /** How the Quick Duel changed this player's rating, once known. */
   rating: RatingNote | null
   error: string | null
+  roomEnded: 'restart' | 'unavailable' | null
   /** Server clock minus this clock, measured with pings. */
   clockOffset: number
   send(message: ClientMessage): void
@@ -64,11 +65,14 @@ export interface RoomConnection {
  */
 export function useRoomConnection(
   onOpen: (send: (m: ClientMessage) => void) => void,
+  roomCode: string,
 ): RoomConnection {
+  const [hadStoredSeat] = useState(() => loadSeat()?.code === roomCode)
   const [status, setStatus] = useState<RoomConnection['status']>('connecting')
   const [room, setRoom] = useState<RoomView | null>(null)
   const [playerId, setPlayerId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [roomEnded, setRoomEnded] = useState<RoomConnection['roomEnded']>(null)
   const [clockOffset, setClockOffset] = useState(0)
   const [queue, setQueue] = useState<ActiveQueue | null>(null)
   const [rating, setRating] = useState<RatingNote | null>(null)
@@ -85,6 +89,8 @@ export function useRoomConnection(
 
   useEffect(() => {
     let closed = false
+    let hadSeat = hadStoredSeat
+    let restarting = false
     let retry = 1000
     let pinger = 0
     let reconnect = 0
@@ -98,7 +104,7 @@ export function useRoomConnection(
 
       socket.onopen = () => {
         retry = 1000
-        setStatus('open')
+        if (!hadSeat) setStatus('open')
         onOpenRef.current(send)
         const ping = () => send({ t: 'ping', sentAt: Date.now() })
         // A quick burst of pings to sync the clock, then one now and then.
@@ -114,6 +120,9 @@ export function useRoomConnection(
         }
         switch (message.t) {
           case 'welcome':
+            hadSeat = true
+            restarting = false
+            setStatus('open')
             setPlayerId(message.playerId)
             setQueue(null)
             setError(null)
@@ -141,7 +150,17 @@ export function useRoomConnection(
             break
           }
           case 'error':
+            if (message.code === 'restarting') {
+              restarting = true
+              setStatus('connecting')
+              break
+            }
             setError(message.message)
+            if (message.code === 'no-room' && hadSeat) {
+              setRoomEnded(restarting ? 'restart' : 'unavailable')
+              closed = true
+              socket.close()
+            }
             // The room is gone: forget it and the seat in it, rather than show a frozen game.
             if (message.code === 'no-room' || message.code === 'kicked') {
               setRoom(null)
@@ -171,7 +190,7 @@ export function useRoomConnection(
       window.clearTimeout(reconnect)
       socketRef.current?.close()
     }
-  }, [send])
+  }, [send, hadStoredSeat])
 
-  return { status, room, playerId, queue, rating, error, clockOffset, send }
+  return { status, room, playerId, queue, rating, error, roomEnded, clockOffset, send }
 }

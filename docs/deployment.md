@@ -66,12 +66,12 @@ alternative, the backup drill and how to watch the server.
 
 One Node process serves the site (`dist/`), the JSON API (`/api`) and the WebSocket (`/ws`) on one
 port, with SQLite on a disk. Litestream copies the database to cheap object storage as it changes.
-A free CDN (Cloudflare) in front caches the hashed assets and terminates TLS. There is nothing
-else to run: no separate database server, queue or cache.
+Cloudflare provides DNS. HTTPS terminates at Heroku, and the browser and service worker cache
+versioned assets. The same dyno serves the site, API, and WebSockets.
 
 ```
-players ── Cloudflare (DNS, CDN, TLS) ── Heroku dyno ── node dist-server/index.js ── SQLite
-                                                                        └─ Litestream ── R2 bucket
+players ── HTTPS ── Heroku router ── dyno (Node.js + Hono + WebSockets) ── SQLite
+          Cloudflare DNS resolves the host                                └─ Litestream ── R2
 ```
 
 ## Costs (checked 2026-10-23; check again before buying)
@@ -179,6 +179,12 @@ runs unprotected.
 
 ### Restore drill (run this once before trusting it)
 
+On 2026-12-04, Litestream 0.5.17 replicated a test database to a local Versity Gateway bucket
+and restored it to a new file. SQLite integrity and app readiness passed in 0.15 seconds, and the
+original guest cookie, nickname, and open Daily attempt were verified in 0.17 seconds total.
+These times cover the local fixture. Measure the Heroku and R2 recovery time during a separate
+drill to account for dyno startup, network transfer, and the production database size.
+
 Run on 2026-10-26 and passed: after the data volume was deleted, the new container restored every
 player, the nickname and the started daily, and an old session cookie still worked. It takes about
 ten minutes and uses Versity Gateway, a small local S3 server, as a stand-in for R2 (MinIO no longer
@@ -227,8 +233,10 @@ and use an R2 API token's key pair.
 
 ## Watching it
 
-- `GET /health` answers while the process is up, `GET /health/ready` also checks the database.
-  Point a free uptime monitor (UptimeRobot, Better Stack) at `/health/ready`.
+- `GET /health` answers while the process is up. `GET /health/ready` checks whether SQLite can
+  answer a query. Use the HTTPS readiness URL for uptime checks and confirm the monitor can deliver
+  a test failure notification. This check covers the serving database. Verify backup freshness
+  separately in the Litestream logs and by restoring a copy in isolation.
 - `GET /admin/counters` with `Authorization: Bearer $METRICS_TOKEN` returns uptime, rooms, sockets,
   queue length, players, accounts, daily sessions, matches, daily `usage` totals (from schema
   migration #4 `usage_counts`), and memory.

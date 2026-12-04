@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AppContext, useStoredState, type AppServices } from './app/AppContext'
 import { GlobeStageProvider } from './app/GlobeStage'
 import { useAccount } from './app/useAccount'
-import { useRoute } from './app/router'
+import { isShellRoute, useRoute } from './app/router'
 import { registerServiceWorker } from './app/serviceWorker'
 import { useKeyboardInset } from './app/useKeyboardInset'
 import { Routes } from './app/Routes'
@@ -22,7 +22,9 @@ export default function App() {
   const onGlobeLoad = useCallback(
     (progress: number, ready: boolean) =>
       setGlobe((previous) =>
-        previous.progress === progress && previous.ready === ready ? previous : { progress, ready },
+        previous.ready || (previous.progress === progress && !ready)
+          ? previous
+          : { progress, ready },
       ),
     [],
   )
@@ -65,6 +67,8 @@ export default function App() {
     [geo, navigate, account, stored],
   )
 
+  const canBrowse = services !== null && isShellRoute(route)
+
   return (
     <ReducedMotionContext.Provider value={reducedMotion}>
       <div className="app" data-reduced-motion={reducedMotion || undefined}>
@@ -78,7 +82,7 @@ export default function App() {
         >
           {services && (
             <AppContext.Provider value={services}>
-              <Routes route={route} />
+              {(canBrowse || globe.ready) && <Routes route={route} />}
               {account.conflict && (
                 <SyncConflictSheet
                   local={account.conflict.local}
@@ -92,6 +96,7 @@ export default function App() {
         <Toasts toasts={toasts.toasts} onDismiss={toasts.dismiss} />
         <LoadingOverlay
           dataReady={geo !== null}
+          canBrowse={canBrowse}
           globe={globe}
           error={loadError}
           onRetry={() => {

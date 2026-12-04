@@ -13,7 +13,7 @@ import { todayKey } from './today'
 import { describeConfig } from './pinpoint/describe'
 import { modeInfo } from './modes'
 import type { DailyPuzzle } from '../game/core/types'
-import type { ModeKey, Route } from './router'
+import { isShellRoute, type ModeKey, type Route } from './router'
 import { loadJourneyConfig, sanitizeJourneyConfig } from './journey/config'
 import { loadMysteryConfig, sanitizeMysteryConfig } from './mystery/config'
 import { loadRareEarthConfig, sanitizeRareEarthConfig } from './rareEarth/config'
@@ -176,26 +176,6 @@ function routeUsage(route: Route): { key: string; event: UsageEvent } | null {
       return { key: 'online', event: 'mode:online' }
     default:
       return null
-  }
-}
-
-function isShellRoute(route: Route): boolean {
-  switch (route.name) {
-    case 'home':
-    case 'setup':
-    case 'online':
-    case 'daily':
-    case 'passport':
-    case 'atlas':
-    case 'learn':
-    case 'privacy':
-    case 'credits':
-    case 'leaderboards':
-    case 'signin':
-    case 'settings':
-      return true
-    default:
-      return false
   }
 }
 

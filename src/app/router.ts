@@ -74,6 +74,26 @@ export function parseRoute(hash: string): Route {
   return { name: 'home' }
 }
 
+export function isShellRoute(route: Route): boolean {
+  switch (route.name) {
+    case 'home':
+    case 'setup':
+    case 'online':
+    case 'daily':
+    case 'passport':
+    case 'atlas':
+    case 'learn':
+    case 'privacy':
+    case 'credits':
+    case 'leaderboards':
+    case 'signin':
+    case 'settings':
+      return true
+    default:
+      return false
+  }
+}
+
 export function routeHash(route: Route): string {
   switch (route.name) {
     case 'home':

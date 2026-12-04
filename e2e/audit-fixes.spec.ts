@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { openGame } from './helpers'
+import { DEFAULT_ROOM_SETTINGS, type ClientMessage, type RoomView } from '../src/net/protocol'
 
 test('settings applies reduced motion and replays a mode guide once', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -46,6 +47,28 @@ test('turning sound on plays its preview from the toggle', async ({ page }) => {
 
 test.describe('lazy routes', () => {
   test.use({ serviceWorkers: 'block' })
+
+  test('menus work while the Earth loads and a game waits for it', async ({ page }) => {
+    let release: () => void = () => {}
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    await page.route(/[/]textures[/]earth(?:-4k)?[.]webp([?]|$)/, async (route) => {
+      await gate
+      await route.continue()
+    })
+    try {
+      await page.goto('/')
+      await expect(page.locator('.loading--stage')).toBeVisible()
+      await page.getByRole('button', { name: /^Pinpoint/ }).click()
+      await page.getByRole('button', { name: 'Start Game', exact: true }).click()
+      await expect(page).toHaveURL(/#[/]play[/]pinpoint$/)
+      await expect(page.locator('.loading:not(.loading--stage)')).toBeVisible()
+      await expect(page.locator('.prompt__text')).toHaveCount(0)
+    } finally {
+      release()
+    }
+    await expect(page.locator('.prompt__text')).toBeVisible()
+    await expect(page.locator('.loading')).toHaveCount(0)
+  })
 
   test('a lazy route reserves panel space while its code loads', async ({ page }) => {
     let release: () => void = () => {}
@@ -135,4 +158,58 @@ test('daily navigation refreshes the completed badge at midnight', async ({ page
   await expect(mystery).toContainText('Completed today')
   await page.clock.fastForward(60_000)
   await expect(mystery).toContainText('Find today’s hidden country')
+})
+
+test('the skip link focuses main content and preserves the current route', async ({ page }) => {
+  await openGame(page, '/#/settings')
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+  await page.keyboard.press('Tab')
+  const skip = page.getByRole('link', { name: 'Skip to content' })
+  await expect(skip).toBeFocused()
+  await skip.press('Enter')
+  await expect(page.getByRole('main')).toBeFocused()
+  await expect(page).toHaveURL(/#[/]settings$/)
+})
+
+test('a room lost during a restart offers a return to online play', async ({ page }) => {
+  const code = 'ABCDE'
+  const token = 'test-seat'
+  const playerId = 'p1'
+  const room: RoomView = {
+    code,
+    kind: 'private',
+    phase: 'lobby',
+    hostId: playerId,
+    members: [{ id: playerId, name: 'Ana', color: '#ff6b6b', connected: true, ready: true }],
+    battle: null,
+    settings: DEFAULT_ROOM_SETTINGS,
+  }
+  let reconnect: ClientMessage | undefined
+  let disconnect: () => void = () => {}
+  await page.routeWebSocket(/[/]ws$/, (ws) => {
+    ws.onMessage((raw) => {
+      const message = JSON.parse(String(raw)) as ClientMessage
+      if (message.t === 'create') {
+        ws.send(JSON.stringify({ t: 'welcome', playerId, token, code }))
+        ws.send(JSON.stringify({ t: 'room', room, serverTime: Date.now() }))
+        disconnect = () => {
+          ws.send(JSON.stringify({ t: 'error', code: 'restarting', message: 'Restarting…' }))
+          void ws.close()
+        }
+      } else if (message.t === 'join') {
+        reconnect = message
+        ws.send(JSON.stringify({ t: 'error', code: 'no-room', message: 'Room not found.' }))
+      }
+    })
+  })
+  await openGame(page, '/#/room/NEW')
+  await page.getByPlaceholder('Your name').fill('Ana')
+  await page.getByRole('button', { name: 'Create a room' }).click()
+  await expect(page.getByTestId('room-code')).toHaveText(code)
+  disconnect()
+  await expect(page.getByRole('heading', { name: 'Room ended' })).toBeVisible()
+  await expect(page.getByText(/The server restarted and this room ended/)).toBeVisible()
+  expect(reconnect).toMatchObject({ t: 'join', code, token })
+  await page.getByRole('button', { name: 'Online play', exact: true }).click()
+  await expect(page).toHaveURL(/#[/]online$/)
 })

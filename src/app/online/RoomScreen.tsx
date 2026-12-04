@@ -118,8 +118,8 @@ function ConnectedRoom({
     if (!target) return send(queueing ? { t: 'queue', ...me } : { t: 'create', ...me })
     const seat = loadSeat()
     send({ t: 'join', code: target, ...me, token: seat?.code === target ? seat.token : undefined })
-  })
-  const { room, playerId, error, send, queue, rating } = connection
+  }, code)
+  const { room, playerId, error, roomEnded, send, queue, rating } = connection
   const quick = room ? room.kind === 'quick-duel' : queueing
   useEffect(() => {
     if (room) joined.current = room.code
@@ -136,6 +136,24 @@ function ConnectedRoom({
     send({ t: 'leave' })
     send({ t: 'queue-leave' })
     onHome()
+  }
+
+  if (roomEnded) {
+    const backToOnline = () => navigate({ name: 'online' }, { replace: true })
+    return (
+      <AppShell route={route}>
+        <SidePanel title="Room ended" backLabel="Back to online play" onBack={backToOnline}>
+          <p role="status">
+            {roomEnded === 'restart'
+              ? 'The server restarted and this room ended. You can start or join another room.'
+              : 'This room is no longer available. You can start or join another room.'}
+          </p>
+          <button type="button" className="button button--primary" onClick={backToOnline}>
+            Online play
+          </button>
+        </SidePanel>
+      </AppShell>
+    )
   }
 
   if (!room && !playerId && quick && queue) {
