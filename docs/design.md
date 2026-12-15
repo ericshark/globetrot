@@ -6,7 +6,7 @@ highlighted, how far off they were, and their score.
 
 ## Goals
 
-- **Purpose:** geography trainer and globe game. Live at <https://world-game.ericzwierzynski.dev> and
+- **Purpose:** geography trainer and globe game. Live at <https://globetrot.ericzwierzynski.dev> and
   installable offline for solo play and Learn.
 - **Players:** learners building durable map recall and geography enthusiasts chasing mastery and
   ranked challenges.

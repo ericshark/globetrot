@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { WebSocket } from 'ws'
 import type { RoomView, ServerMessage } from '../src/net/protocol'
+import http from 'node:http'
 import { loadConfig } from './config'
 import { loadServerGeo, startServer, type RunningServer } from './index'
 
@@ -219,6 +220,43 @@ describe('http', () => {
     const missing = await fetch(`${base}/api/nothing`)
     expect(missing.status).toBe(404)
     expect(await missing.json()).toEqual({ error: 'Not found.' })
+  })
+
+  it('redirects an old host name to the public origin but still answers its health check', async () => {
+    const moved = await startServer({
+      config: loadConfig(
+        {},
+        {
+          port: 0,
+          host: '127.0.0.1',
+          databasePath: ':memory:',
+          distDir: null,
+          publicOrigin: 'https://new.example.com',
+          legacyHosts: ['old.example.com'],
+        },
+      ),
+      geo,
+    })
+    try {
+      const get = (path: string) =>
+        new Promise<{ status: number; location: string | undefined }>((resolve, reject) => {
+          http
+            .get(
+              { host: '127.0.0.1', port: moved.port, path, headers: { host: 'old.example.com' } },
+              (res) => {
+                res.resume()
+                resolve({ status: res.statusCode ?? 0, location: res.headers.location })
+              },
+            )
+            .on('error', reject)
+        })
+      const res = await get('/some/page?x=1')
+      expect(res.status).toBe(308)
+      expect(res.location).toBe('https://new.example.com/some/page?x=1')
+      expect((await get('/health')).status).toBe(200)
+    } finally {
+      await moved.close()
+    }
   })
 
   it('sends pre-compressed files and long cache lifetimes for versioned ones', async () => {

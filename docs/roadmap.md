@@ -19,7 +19,7 @@ flags, cities, and states and provinces, then a polish pass. Physical geography 
 | M5        | States and provinces (prototype first)       | Done   | `v2-m5`         |
 | M6        | Polish, offline install, launch pass (2.0.0) | Done   | `v2-m6`, v2.0.0 |
 
-The site is live at <https://world-game.ericzwierzynski.dev> on Heroku Basic. All v2.0 milestones
+The site is live at <https://globetrot.ericzwierzynski.dev> on Heroku Basic. All v2.0 milestones
 (M0–M6) are complete and tagged through `v2.0.0`; the always-on hosting move was done on 2026-11-30.
 
 ## Up next

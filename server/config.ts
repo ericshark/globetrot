@@ -24,6 +24,8 @@ export interface ServerConfig {
   distDir: string | null
   /** Other origins (besides `publicOrigin`) allowed to use the API and the socket. */
   allowedOrigins: string[]
+  /** Old host names (no scheme) whose visitors are sent on to `publicOrigin`. */
+  legacyHosts: string[]
   /** Believe `X-Forwarded-For` and `CF-Connecting-IP`; only set this behind a trusted proxy. */
   trustProxy: boolean
   /**
@@ -80,6 +82,10 @@ export function loadConfig(env: Env = process.env, overrides: Partial<ServerConf
     allowedOrigins: (env.ALLOWED_ORIGINS ?? '')
       .split(',')
       .map((origin) => origin.trim().replace(/\/$/, ''))
+      .filter(Boolean),
+    legacyHosts: (env.LEGACY_HOSTS ?? '')
+      .split(',')
+      .map((host) => host.trim().toLowerCase())
       .filter(Boolean),
     trustProxy: env.TRUST_PROXY === '1',
     clientIpHeader: env.CLIENT_IP_HEADER?.trim().toLowerCase() || null,

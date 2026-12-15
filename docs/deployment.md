@@ -8,7 +8,7 @@ What was checked before launch is in the [readiness report](readiness-report.md)
 ## What is live
 
 Since 2026-11-30 the site, API and multiplayer WebSocket server run on one **Heroku Basic** dyno
-(app `ericz-world-game`, US, container stack) at <https://world-game.ericzwierzynski.dev>. That is a
+(app `ericz-world-game`, US, container stack) at <https://globetrot.ericzwierzynski.dev>. That is a
 DNS-only Cloudflare CNAME to Heroku's DNS target, with a Heroku-managed (ACM) certificate. Heroku
 builds the repository's `Dockerfile` through [heroku.yml](../heroku.yml).
 
@@ -21,7 +21,7 @@ Settings are Heroku config vars (`heroku config -a ericz-world-game`):
 
 | Setting                           | Value                                                                                             |
 | --------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `PUBLIC_ORIGIN`                   | `https://world-game.ericzwierzynski.dev`. Rooms and sign-in work only from this address.          |
+| `PUBLIC_ORIGIN`                   | `https://globetrot.ericzwierzynski.dev`. Rooms and sign-in work only from this address.          |
 | `TRUST_PROXY`, `CLIENT_IP_HEADER` | `1` and `x-forwarded-for`. The server reads the last entry, the address Heroku's router appended. |
 | `DATABASE_PATH`                   | `/tmp/world-game.sqlite` (the dyno disk; restored from R2 on start)                               |
 | `DAILY_SECRET`                    | set once at launch. Must never change, or the daily puzzle changes.                               |

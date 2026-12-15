@@ -41,6 +41,16 @@ export interface AppContext {
 /** The HTTP side: the JSON API, health check and the built site. */
 export function createApp(context: AppContext) {
   const app = new Hono()
+  // The game moved to a new address: send visitors of an old host name to the same page there.
+  // Health checks stay answerable on any host.
+  app.use('*', async (c, next) => {
+    const host = (c.req.header('host') ?? '').toLowerCase().replace(/:\d+$/, '')
+    if (context.config.legacyHosts.includes(host) && !c.req.path.startsWith('/health')) {
+      const url = new URL(c.req.url)
+      return c.redirect(`${context.config.publicOrigin}${url.pathname}${url.search}`, 308)
+    }
+    await next()
+  })
   app.use('*', securityHeaders(context.config))
   app.use('/api/*', originGuard(context.config))
   // Nothing the API accepts is large; refuse big bodies before reading them.
