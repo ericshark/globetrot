@@ -21,7 +21,7 @@ Settings are Heroku config vars (`heroku config -a ericz-world-game`):
 
 | Setting                           | Value                                                                                             |
 | --------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `PUBLIC_ORIGIN`                   | `https://globetrot.ericzwierzynski.dev`. Rooms and sign-in work only from this address.          |
+| `PUBLIC_ORIGIN`                   | `https://globetrot.ericzwierzynski.dev`. Rooms and sign-in work only from this address.           |
 | `TRUST_PROXY`, `CLIENT_IP_HEADER` | `1` and `x-forwarded-for`. The server reads the last entry, the address Heroku's router appended. |
 | `DATABASE_PATH`                   | `/tmp/world-game.sqlite` (the dyno disk; restored from R2 on start)                               |
 | `DAILY_SECRET`                    | set once at launch. Must never change, or the daily puzzle changes.                               |
