@@ -1,6 +1,6 @@
 {
-  "name": "World Game",
-  "short_name": "World Game",
+  "name": "Globetrot",
+  "short_name": "Globetrot",
   "description": "Find every country on a spinning Earth: daily puzzles, duels and journeys.",
   "start_url": "/",
   "scope": "/",

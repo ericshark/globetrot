@@ -1,6 +1,6 @@
 # Launch readiness report
 
-A full check of World Game before its first deployment, on **2026-10-26**: what was run, what it
+A full check of Globetrot before its first deployment, on **2026-10-26**: what was run, what it
 found, what was fixed, and what was still unverified. See [deployment](deployment.md) for the
 current Heroku workflow.
 

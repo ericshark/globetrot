@@ -1,4 +1,4 @@
-// The World Game server: one Node process serving the built site, the JSON API and the
+// The Globetrot server: one Node process serving the built site, the JSON API and the
 // real-time WebSocket (`/ws`). Run it with `npm run server`; the Vite dev server forwards
 // `/api` and `/ws` here.
 import { readFileSync } from 'node:fs'
@@ -60,7 +60,7 @@ export async function startServer({
       : config.resendApiKey
         ? new ResendMailer(
             config.resendApiKey,
-            process.env.MAIL_FROM || 'World Game <noreply@localhost>',
+            process.env.MAIL_FROM || 'Globetrot <noreply@localhost>',
           )
         : config.production
           ? null

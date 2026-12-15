@@ -22,7 +22,7 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
     )
     const link = document.createElement('a')
     link.href = url
-    link.download = `world-game-backup-${new Date().toISOString().slice(0, 10)}.json`
+    link.download = `globetrot-backup-${new Date().toISOString().slice(0, 10)}.json`
     link.click()
     URL.revokeObjectURL(url)
   }
@@ -32,12 +32,12 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
     event.target.value = ''
     if (!file) return
     if (file.size > MAX_PROFILE_BYTES) {
-      setRestoreMessage('That file is too large to be a World Game backup.')
+      setRestoreMessage('That file is too large to be a Globetrot backup.')
       return
     }
     const backup = readBackup(await file.text())
     if (!backup) {
-      setRestoreMessage('That file is not a World Game backup.')
+      setRestoreMessage('That file is not a Globetrot backup.')
       return
     }
     if (window.confirm('Replace your current progress with this backup?')) {

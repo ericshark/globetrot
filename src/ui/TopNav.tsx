@@ -329,7 +329,7 @@ export function TopNav({ route }: { route: Route }) {
           onClick={() => go({ name: 'home' })}
         >
           <Icon name="globe" size={16} />
-          <span>World Game</span>
+          <span>Globetrot</span>
         </button>
 
         <nav className="topnav__nav" aria-label="Primary">

@@ -33,7 +33,7 @@ const title = Buffer.from(`
       </linearGradient>
     </defs>
     <rect width="1200" height="630" fill="url(#fade)"/>
-    <text x="72" y="300" font-family="Arial, Helvetica, sans-serif" font-size="104" font-weight="700" fill="#ffffff">World Game</text>
+    <text x="72" y="300" font-family="Arial, Helvetica, sans-serif" font-size="104" font-weight="700" fill="#ffffff">Globetrot</text>
     <text x="76" y="368" font-family="Arial, Helvetica, sans-serif" font-size="38" fill="#9aaccb">Find every country on a spinning Earth</text>
     <text x="76" y="560" font-family="Arial, Helvetica, sans-serif" font-size="30" fill="#ffd54a">Daily puzzles · Duels · Journeys</text>
   </svg>`)

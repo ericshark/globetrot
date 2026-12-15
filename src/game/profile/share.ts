@@ -17,7 +17,7 @@ export function dailyShareText(
   streak: number,
   url: string,
 ): string {
-  const lines = [`World Game Daily #${dailyNumber(dateKey)}`]
+  const lines = [`Globetrot Daily #${dailyNumber(dateKey)}`]
   if (day.five) {
     lines.push(
       `Daily Five ${day.five.score.toLocaleString('en-US')}/5,000`,

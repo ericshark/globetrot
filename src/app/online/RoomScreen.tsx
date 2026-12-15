@@ -353,7 +353,7 @@ function Lobby({
         {room.code}
       </span>
       <div className="lobby__invite">
-        <ShareButton text={`Join my World Game room: ${invite}`} label="Invite friends" />
+        <ShareButton text={`Join my Globetrot room: ${invite}`} label="Invite friends" />
         <span className="field__hint">Code: {room.code}</span>
       </div>
 

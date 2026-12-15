@@ -26,7 +26,7 @@ export function HomeScreen() {
 
   return (
     <SidePanel
-      title="World Game"
+      title="Globetrot"
       subtitle="Locate, learn, and compete across a live 3D Earth."
       className="home-panel"
     >

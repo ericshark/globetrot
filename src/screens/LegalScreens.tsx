@@ -10,14 +10,14 @@ export function PrivacyScreen({ onClose }: { onClose: () => void }) {
   return (
     <SidePanel
       title="Privacy"
-      subtitle="What World Game stores locally and on the server."
+      subtitle="What Globetrot stores locally and on the server."
       backLabel="Home"
       onBack={onClose}
       wide
     >
       <div className="legal">
         <p>
-          World Game has no ads, no third-party analytics and no personal tracking. This page says
+          Globetrot has no ads, no third-party analytics and no personal tracking. This page says
           what it does keep.
         </p>
 

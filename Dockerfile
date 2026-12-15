@@ -1,5 +1,5 @@
-# World Game: one Node process serving the site, the API and the WebSocket, with SQLite on a
-# volume and (optionally) Litestream replicating it. Build: docker build -t world-game .
+# Globetrot: one Node process serving the site, the API and the WebSocket, with SQLite on a
+# volume and (optionally) Litestream replicating it. Build: docker build -t globetrot .
 
 FROM node:24-slim AS build
 WORKDIR /app

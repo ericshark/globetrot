@@ -128,8 +128,8 @@ export function authRoutes(
     try {
       await mailer.send({
         to: email,
-        subject: 'Your World Game sign-in link',
-        text: `Open this link to sign in to World Game. It works once and expires in 15 minutes.\n\n${config.publicOrigin}/#/signin/${token}\n\nIf you did not ask for this, ignore this email.`,
+        subject: 'Your Globetrot sign-in link',
+        text: `Open this link to sign in to Globetrot. It works once and expires in 15 minutes.\n\n${config.publicOrigin}/#/signin/${token}\n\nIf you did not ask for this, ignore this email.`,
       })
     } catch {
       return c.json({ error: 'The email could not be sent. Try again later.' }, 502)

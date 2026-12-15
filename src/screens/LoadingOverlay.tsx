@@ -27,7 +27,7 @@ export function LoadingOverlay({
         </>
       ) : (
         <>
-          {!stageOnly && <p className="loading__title">World Game</p>}
+          {!stageOnly && <p className="loading__title">Globetrot</p>}
           <p>Loading Earth…</p>
           <div className="loading__bar">
             <span style={{ width: `${globe.ready ? 100 : globe.progress}%` }} />

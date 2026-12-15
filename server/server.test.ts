@@ -231,7 +231,7 @@ describe('http', () => {
     mkdirSync(join(dist, 'textures'))
     mkdirSync(join(dist, 'fonts'))
     mkdirSync(join(dist, 'flags'))
-    writeFileSync(join(dist, 'index.html'), '<title>World Game</title>')
+    writeFileSync(join(dist, 'index.html'), '<title>Globetrot</title>')
     const json = JSON.stringify({ countries: 'x'.repeat(5000) })
     writeFileSync(join(dist, 'data', 'countries.json'), json)
     writeFileSync(join(dist, 'data', 'countries.json.br'), brotliCompressSync(Buffer.from(json)))
@@ -299,7 +299,7 @@ describe('http', () => {
     mkdirSync(join(dist, 'assets'))
     writeFileSync(
       join(dist, 'index.html'),
-      '<title>World Game</title><meta property="og:url" content="%PUBLIC_ORIGIN%/" />',
+      '<title>Globetrot</title><meta property="og:url" content="%PUBLIC_ORIGIN%/" />',
     )
     writeFileSync(join(dist, 'assets', 'app-abc123.js'), 'console.log(1)')
     writeFileSync(join(dist, 'sw.js'), 'self.addEventListener("fetch", () => {})')
@@ -320,14 +320,14 @@ describe('http', () => {
       const base = `http://127.0.0.1:${site.port}`
       const home = await fetch(base)
       const html = await home.text()
-      expect(html).toContain('World Game')
+      expect(html).toContain('Globetrot')
       // The sharing tags carry this site's own address.
       expect(html).toContain('content="https://play.example.com/"')
       expect(html).not.toContain('%PUBLIC_ORIGIN%')
       expect(home.headers.get('cache-control')).toBe('no-cache')
       const script = await fetch(`${base}/assets/app-abc123.js`)
       expect(script.headers.get('cache-control')).toMatch(/immutable/)
-      expect(await (await fetch(`${base}/some/deep/link`)).text()).toContain('World Game')
+      expect(await (await fetch(`${base}/some/deep/link`)).text()).toContain('Globetrot')
       expect((await fetch(`${base}/api/nothing`)).status).toBe(404)
       const sw = await fetch(`${base}/sw.js`)
       expect(sw.status).toBe(200)

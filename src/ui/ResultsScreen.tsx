@@ -132,7 +132,7 @@ export function ResultsScreen({
           )}
           {challenge && (
             <ShareButton
-              text={`Can you beat my ${formatNumber(score)} in World Game? ${challenge.link}`}
+              text={`Can you beat my ${formatNumber(score)} in Globetrot? ${challenge.link}`}
               label="Challenge a friend"
             />
           )}

@@ -1,6 +1,6 @@
 # Deployment
 
-How World Game runs in production, what it costs, and what to do when something goes wrong. This
+How Globetrot runs in production, what it costs, and what to do when something goes wrong. This
 is the one page for deployment: what is live, how to keep its data, and the alternatives.
 
 What was checked before launch is in the [readiness report](readiness-report.md) (2026-10-26).

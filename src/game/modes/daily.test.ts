@@ -172,7 +172,7 @@ describe('daily five', () => {
     )
     expect(text).toBe(
       [
-        'World Game Daily #21',
+        'Globetrot Daily #21',
         'Daily Five 4,215/5,000',
         '📍🟩 🔎🟨 💎🟩 🏙️🟧 📍🟥',
         '🕵️ Mystery country in 5 guesses',

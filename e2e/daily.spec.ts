@@ -69,7 +69,7 @@ test('Daily World: five rounds once a day, then share', async ({ page }) => {
   await confirm()
   await next()
 
-  await expect(page.locator('.daily-share__text')).toContainText(`World Game Daily #${NUMBER}`)
+  await expect(page.locator('.daily-share__text')).toContainText(`Globetrot Daily #${NUMBER}`)
   await expect(page.getByRole('button', { name: 'Play again' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Done' }).click()
 

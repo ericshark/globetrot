@@ -1,4 +1,4 @@
-# World Game — Design
+# Globetrot — Design
 
 A browser game played on a realistic 3D globe. The game names a country ("Find Peru"); the player
 clicks where they think it is on a satellite-style Earth (borders are hidden unless the player switches them on), then sees the real country

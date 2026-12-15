@@ -1,10 +1,10 @@
-# World Game
+# Globetrot
 
 A geography game on an interactive 3D globe. Learn countries, capitals, flags, major cities, and states & provinces in spaced-repetition lessons, browse the Atlas, solve the daily puzzles, race the clock, or challenge friends and live opponents online. Installable for offline solo and Learn play.
 
-[Play World Game](https://world-game.ericzwierzynski.dev)
+[Play Globetrot](https://world-game.ericzwierzynski.dev)
 
-![World Game on a 3D globe with its geography game controls](docs/screenshots/globe.jpg)
+![Globetrot on a 3D globe with its geography game controls](docs/screenshots/globe.jpg)
 
 ## How it works
 

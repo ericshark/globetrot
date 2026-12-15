@@ -1,6 +1,6 @@
 # Roadmap
 
-Where World Game 2.0 stands and what comes next. Last updated 2026-11-23. The original v1 build is
+Where Globetrot 2.0 stands and what comes next. Last updated 2026-11-23. The original v1 build is
 recorded in [history-v1](history-v1.md); design choices are in [decisions](decisions.md).
 
 2.0 turns the game into a geography trainer: optional borders, then learning and review, then
@@ -24,7 +24,7 @@ The site is live at <https://world-game.ericzwierzynski.dev> on Heroku Basic. Al
 
 ## Up next
 
-- World Game 2.0.0 is shipped. Remaining items are optional owner-configured services listed under
+- Globetrot 2.0.0 is shipped. Remaining items are optional owner-configured services listed under
   [Needs the owner](#needs-the-owner) and post-launch tuning once player data arrives.
 
 ## Milestones

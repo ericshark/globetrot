@@ -13,7 +13,7 @@ export function createBackup(profile: Profile, preferences: Preferences): string
 /**
  * Reads a backup file. Everything goes through the same checks as loading from storage, so a
  * damaged or hand-edited file cannot leave the profile in a broken state. Null if it is not a
- * World Game backup at all.
+ * Globetrot backup at all.
  */
 export function readBackup(text: string): { profile: Profile; preferences: Preferences } | null {
   if (text.length > MAX_PROFILE_BYTES) return null
