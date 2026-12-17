@@ -24,6 +24,10 @@ export interface CountryProperties {
   region: Region | string
   /** Too small to click reliably at max zoom; gets a hit radius in scoring. */
   isMicro: boolean
+  /** Precomputed spherical bounding box [[west, south], [east, north]] (avoids startup geoBounds). */
+  bounds?: [[number, number], [number, number]]
+  /** Precomputed spherical area in steradians (avoids startup geoArea). */
+  area?: number
 }
 
 export type CountryFeature = Feature<Polygon | MultiPolygon, CountryProperties>
@@ -44,9 +48,19 @@ export class CountryIndex {
     this.features = collection.features
     // Smallest first: simplification can erase an enclave's hole in its surrounding country
     // (Vatican City in Italy), so the smaller containing shape must win.
-    this.indexed = collection.features
-      .map((feature) => ({ feature, bounds: geoBounds(feature), area: geoArea(feature) }))
-      .sort((a, b) => a.area - b.area)
+    const withMetrics = collection.features.map((feature) => ({
+      feature,
+      bounds: feature.properties.bounds ?? geoBounds(feature),
+      area: feature.properties.area ?? geoArea(feature),
+    }))
+    let sorted = true
+    for (let i = 1; i < withMetrics.length; i++) {
+      if (withMetrics[i].area < withMetrics[i - 1].area) {
+        sorted = false
+        break
+      }
+    }
+    this.indexed = sorted ? withMetrics : withMetrics.sort((a, b) => a.area - b.area)
     this.byId = new Map(collection.features.map((f) => [f.properties.id, f]))
   }
 

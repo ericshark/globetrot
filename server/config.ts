@@ -18,6 +18,8 @@ export interface ServerConfig {
   dailySecret: string
   /** Sends magic links by email; without it they are logged and kept in the dev mailbox. */
   resendApiKey: string | null
+  /** Sender header for outgoing emails (required with RESEND_API_KEY in production). */
+  mailFrom: string | null
   google: OAuthCredentials | null
   github: OAuthCredentials | null
   /** The built site served alongside the API; null skips static serving. */
@@ -60,12 +62,35 @@ function normalizeOrigin(raw: string): string {
   return url.origin
 }
 
+function parsePositiveInt(raw: string | undefined, fallback: number, name: string): number {
+  if (raw === undefined || raw.trim() === '') return fallback
+  const value = Number(raw)
+  if (!Number.isInteger(value) || value < 1) {
+    throw new Error(`${name} must be a positive integer: ${raw}`)
+  }
+  return value
+}
+
+function parsePort(raw: string | undefined, fallback: number): number {
+  if (raw === undefined || raw.trim() === '') return fallback
+  const value = Number(raw)
+  if (!Number.isInteger(value) || value < 0 || value > 65535) {
+    throw new Error(`PORT must be an integer between 0 and 65535: ${raw}`)
+  }
+  return value
+}
+
 /** Reads the server's settings from environment variables, with local-development defaults. */
 export function loadConfig(env: Env = process.env, overrides: Partial<ServerConfig> = {}) {
   const production = env.NODE_ENV === 'production'
-  const port = Number(env.PORT ?? DEFAULT_PORT)
-  if (production && !env.DAILY_SECRET) {
+  const port = parsePort(env.PORT, DEFAULT_PORT)
+  if (production && !env.DAILY_SECRET?.trim()) {
     throw new Error('DAILY_SECRET must be set in production.')
+  }
+  const resendApiKey = env.RESEND_API_KEY?.trim() || null
+  const mailFrom = env.MAIL_FROM?.trim() || null
+  if (production && resendApiKey && !mailFrom) {
+    throw new Error('MAIL_FROM must be set when RESEND_API_KEY is configured in production.')
   }
   const rawOrigin = overrides.publicOrigin ?? (env.PUBLIC_ORIGIN || `http://localhost:${port}`)
   const config: ServerConfig = {
@@ -75,7 +100,8 @@ export function loadConfig(env: Env = process.env, overrides: Partial<ServerConf
     databasePath: env.DATABASE_PATH ?? 'data-local/world-game.sqlite',
     // A random secret in development means dailies change on every restart, which is fine there.
     dailySecret: env.DAILY_SECRET ?? randomBytes(32).toString('hex'),
-    resendApiKey: env.RESEND_API_KEY || null,
+    resendApiKey,
+    mailFrom,
     google: oauth(env, 'GOOGLE'),
     github: oauth(env, 'GITHUB'),
     distDir: env.DIST_DIR ?? 'dist',
@@ -91,8 +117,16 @@ export function loadConfig(env: Env = process.env, overrides: Partial<ServerConf
     clientIpHeader: env.CLIENT_IP_HEADER?.trim().toLowerCase() || null,
     metricsToken: env.METRICS_TOKEN || null,
     logRequests: env.LOG_REQUESTS ? env.LOG_REQUESTS === '1' : production,
-    newSessionsPerIpPerHour: Number(env.NEW_SESSIONS_PER_IP_PER_HOUR ?? 120),
-    magicLinksPerIpPerHour: Number(env.MAGIC_LINKS_PER_IP_PER_HOUR ?? 10),
+    newSessionsPerIpPerHour: parsePositiveInt(
+      env.NEW_SESSIONS_PER_IP_PER_HOUR,
+      120,
+      'NEW_SESSIONS_PER_IP_PER_HOUR',
+    ),
+    magicLinksPerIpPerHour: parsePositiveInt(
+      env.MAGIC_LINKS_PER_IP_PER_HOUR,
+      10,
+      'MAGIC_LINKS_PER_IP_PER_HOUR',
+    ),
     production,
     ...overrides,
     ...(overrides.publicOrigin ? { publicOrigin: normalizeOrigin(overrides.publicOrigin) } : {}),

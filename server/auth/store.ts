@@ -206,6 +206,7 @@ export class AuthStore {
   pruneAnonymous(): number {
     const now = this.now()
     this.db.prepare('DELETE FROM sessions WHERE expires <= ?').run(now)
+    this.db.prepare('DELETE FROM magic_links WHERE expires <= ? OR used = 1').run(now)
     const result = this.db
       .prepare(
         `DELETE FROM players WHERE account_id IS NULL AND created < ?
@@ -226,10 +227,14 @@ export class AuthStore {
     this.db.prepare('DELETE FROM players WHERE id = ?').run(fromId)
   }
 
-  /** Erases a player and, if signed in, the whole account with its cloud profile. */
+  /** Erases a player and, if signed in, the whole account with its cloud profile and magic links. */
   deleteEverything(player: PlayerRow) {
     this.transaction(() => {
       if (player.accountId) {
+        const account = this.account(player.accountId)
+        if (account?.email) {
+          this.db.prepare('DELETE FROM magic_links WHERE email = ?').run(account.email)
+        }
         this.db.prepare('DELETE FROM players WHERE account_id = ?').run(player.accountId)
         this.db.prepare('DELETE FROM accounts WHERE id = ?').run(player.accountId)
       } else {

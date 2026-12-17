@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { extname, relative, resolve } from 'node:path'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
@@ -9,7 +9,7 @@ import { tokensEqual } from './auth/tokens'
 import { clientErrorRoutes } from './clientErrors'
 import { dailyRoutes } from './daily'
 import { leaderboardRoutes } from './leaderboards'
-import { log } from './log'
+import { describeError, log } from './log'
 import { precompressed } from './precompressed'
 import { originGuard, securityHeaders } from './security'
 import { UsageStore, usageRoutes } from './usage'
@@ -41,6 +41,19 @@ export interface AppContext {
 /** The HTTP side: the JSON API, health check and the built site. */
 export function createApp(context: AppContext) {
   const app = new Hono()
+  let httpErrors = 0
+  app.onError((error, c) => {
+    httpErrors++
+    log('error', 'http.error', {
+      method: c.req.method,
+      path: c.req.path,
+      ...describeError(error),
+    })
+    if (c.req.path.startsWith('/api/') || c.req.path.startsWith('/admin/')) {
+      return c.json({ error: 'Internal server error.' }, 500)
+    }
+    return c.text('Internal Server Error', 500)
+  })
   // The game moved to a new address: send visitors of an old host name to the same page there.
   // Health checks stay answerable on any host.
   app.use('*', async (c, next) => {
@@ -104,6 +117,8 @@ export function createApp(context: AppContext) {
       dailySessions: count('daily_sessions'),
       matches: count('matches'),
       usage: usage.summary(),
+      dbSizeKB: databaseSizeKB(context.config.databasePath),
+      httpErrors,
       memoryMB: Math.round(process.memoryUsage().rss / 1e6),
     })
   })
@@ -124,7 +139,7 @@ export function createApp(context: AppContext) {
     // be re-checked so a new deploy is picked up.
     app.use('*', async (c, next) => {
       await next()
-      if (!c.res.ok || c.res.headers.has('cache-control')) return
+      if ((!c.res.ok && c.res.status !== 304) || c.res.headers.has('cache-control')) return
       c.header('cache-control', cacheControl(c.req.path, c.req.query('v') !== undefined))
     })
     // The page names this site's address in its sharing tags, which only the server knows.
@@ -148,14 +163,27 @@ function relativeRoot(distDir: string) {
   return relative(process.cwd(), resolve(distDir)) || '.'
 }
 
+function databaseSizeKB(path: string): number | null {
+  if (path === ':memory:') return null
+  try {
+    let bytes = statSync(path).size
+    if (existsSync(`${path}-wal`)) bytes += statSync(`${path}-wal`).size
+    return Math.round(bytes / 1024)
+  } catch {
+    return null
+  }
+}
+
 /**
- * Built scripts and styles have hashed names, and the globe's textures and data are asked for
- * with a `?v=` version of their content, so browsers may keep all of those forever. The page
- * itself must be re-checked so a new deploy is noticed.
+ * Built scripts and styles have hashed names, self-hosted fonts encode family/weight/subset in
+ * their filenames, and the globe's textures and data are asked for with a `?v=` version of
+ * their content, so browsers may keep all of those forever. The page itself must be re-checked
+ * so a new deploy is noticed.
  */
 export function cacheControl(path: string, versioned: boolean): string {
-  if (path.startsWith('/assets/')) return 'public, max-age=31536000, immutable'
-  if (path.startsWith('/fonts/')) return 'public, max-age=3600'
+  if (path.startsWith('/assets/') || path.startsWith('/fonts/')) {
+    return 'public, max-age=31536000, immutable'
+  }
   if (path.startsWith('/textures/') || path.startsWith('/data/') || path.startsWith('/flags/')) {
     return versioned ? 'public, max-age=31536000, immutable' : 'public, max-age=3600'
   }

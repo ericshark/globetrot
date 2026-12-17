@@ -19,6 +19,8 @@ import { UsageStore } from './usage'
 export { DEFAULT_PORT }
 
 const PRUNE_EVERY_MS = 3_600_000
+const USAGE_FLUSH_EVERY_MS = 60_000
+const SHUTDOWN_DRAIN_MS = 5_000
 
 export function loadServerGeo(): GeoData {
   const read = <T>(file: string) =>
@@ -49,8 +51,15 @@ export async function startServer({
   mailer?: Mailer | null
   oauth?: Map<OAuthProviderId, OAuthProvider>
 } = {}): Promise<RunningServer> {
+  if (config.production && config.dailySecret.length < 32) {
+    log('warn', 'config.weak_daily_secret', {
+      message: 'DAILY_SECRET is shorter than 32 characters; use `openssl rand -hex 32`.',
+    })
+  }
   const db = openDatabase(config.databasePath)
   const usage = new UsageStore(db, now)
+  const usageFlusher = setInterval(() => usage.flush(), USAGE_FLUSH_EVERY_MS)
+  usageFlusher.unref()
   let realtime: ReturnType<typeof attachRealtime> | null = null
   // Email sign-in is offered only when mail can go out: through Resend, or in development to
   // the local mailbox.
@@ -58,10 +67,7 @@ export async function startServer({
     mailer !== undefined
       ? mailer
       : config.resendApiKey
-        ? new ResendMailer(
-            config.resendApiKey,
-            process.env.MAIL_FROM || 'Globetrot <noreply@localhost>',
-          )
+        ? new ResendMailer(config.resendApiKey, config.mailFrom || 'Globetrot <noreply@localhost>')
         : config.production
           ? null
           : new DevMailer()
@@ -96,12 +102,23 @@ export async function startServer({
     close: () =>
       new Promise((resolve) => {
         clearInterval(pruner)
+        clearInterval(usageFlusher)
         realtime?.close()
+        // Drain in-flight HTTP requests briefly before forcing remaining connections closed,
+        // so Litestream still has plenty of time to finish its final sync before SIGKILL.
+        const drainMs = config.production ? SHUTDOWN_DRAIN_MS : 100
+        const forceClose = setTimeout(() => http.closeAllConnections(), drainMs)
+        forceClose.unref()
         http.close(() => {
-          db.close()
+          clearTimeout(forceClose)
+          try {
+            usage.flush()
+          } finally {
+            db.close()
+          }
           resolve()
         })
-        http.closeAllConnections()
+        http.closeIdleConnections()
       }),
   }
 }
@@ -122,7 +139,10 @@ async function startOnFreePort(config: ServerConfig): Promise<RunningServer> {
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
   const server = await startOnFreePort(loadConfig())
   log('info', 'start', { port: server.port, production: server.config.production })
+  let stopping = false
   const stop = async () => {
+    if (stopping) return
+    stopping = true
     log('info', 'stop')
     await server.close()
     process.exit(0)
@@ -132,9 +152,10 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     log('error', 'uncaught', describeError(error))
     process.exit(1)
   })
-  process.on('unhandledRejection', (reason) =>
-    log('error', 'unhandled-rejection', describeError(reason)),
-  )
+  process.on('unhandledRejection', (reason) => {
+    log('error', 'unhandled-rejection', describeError(reason))
+    process.exit(1)
+  })
   process.on('SIGINT', stop)
   process.on('SIGTERM', stop)
 }

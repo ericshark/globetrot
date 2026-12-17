@@ -155,12 +155,19 @@ export class GeoData implements PlacePack {
   }
 }
 
-export async function loadGeoData(): Promise<GeoData> {
-  const [collection, facts] = await Promise.all([
+let pendingGeoData: Promise<GeoData> | null = null
+
+export function loadGeoData(): Promise<GeoData> {
+  pendingGeoData ??= Promise.all([
     fetchJson<CountryCollection>('data/countries.json'),
     fetchJson<FactsFile>('data/facts.json'),
   ])
-  return new GeoData(new CountryIndex(collection), facts)
+    .then(([collection, facts]) => new GeoData(new CountryIndex(collection), facts))
+    .catch((error) => {
+      pendingGeoData = null
+      throw error
+    })
+  return pendingGeoData
 }
 
 export async function fetchJson<T>(path: string): Promise<T> {

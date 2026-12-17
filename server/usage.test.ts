@@ -40,6 +40,18 @@ describe('usage store', () => {
       last7Days: { 'finish:pinpoint': 1, 'mode:learn': 1, visit: 3 },
       total: { 'finish:pinpoint': 1, 'mode:learn': 1, 'mode:pinpoint': 1, visit: 4 },
     })
+
+    // Recording buffers in memory until flush() or summary().
+    store.record('visit')
+    const beforeFlush = db
+      .prepare("SELECT count FROM usage_counts WHERE day = '2026-11-23' AND event = 'visit'")
+      .get() as { count: number }
+    expect(beforeFlush.count).toBe(2)
+    store.flush()
+    const afterFlush = db
+      .prepare("SELECT count FROM usage_counts WHERE day = '2026-11-23' AND event = 'visit'")
+      .get() as { count: number }
+    expect(afterFlush.count).toBe(3)
     db.close()
   })
 })

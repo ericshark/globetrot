@@ -11,7 +11,12 @@ const PUBLIC_FONTS = new URL('../public/fonts', import.meta.url).pathname
 const version = assetVersion()
 const assetsDir = join(DIST, 'assets')
 const assetFiles = readdirSync(assetsDir)
-  .filter((name) => (name.endsWith('.js') || name.endsWith('.css')) && !name.endsWith('.br'))
+  .filter(
+    (name) =>
+      (name.endsWith('.js') || name.endsWith('.css')) &&
+      !name.endsWith('.br') &&
+      !name.endsWith('.gz'),
+  )
   .sort()
 
 const embedded = assetFiles.some(
@@ -74,11 +79,7 @@ const FALLBACK_NIGHT = ${JSON.stringify(`/textures/night-4k.webp?v=${version}`)}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) =>
-      cache.addAll(PRECACHE_URLS.map((url) =>
-        url.startsWith('/fonts/') ? new Request(url, { cache: 'reload' }) : url
-      ))
-    )
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS))
   )
 })
 

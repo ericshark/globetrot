@@ -26,10 +26,15 @@ export function isUsageEvent(value: unknown): value is UsageEvent {
   return typeof value === 'string' && EVENT_SET.has(value)
 }
 
-/** First-party, cookie-less daily usage totals stored as plain (day, event, count) rows. */
+/**
+ * First-party, cookie-less daily usage totals stored as plain (day, event, count) rows.
+ * Writes are buffered in memory and flushed periodically (and before reads/shutdown) so high
+ * visit volume does not trigger continuous SQLite WAL writes or Litestream syncs.
+ */
 export class UsageStore {
   private readonly db: Database
   private readonly now: () => number
+  private readonly pending = new Map<string, number>()
 
   constructor(db: Database, now: () => number = Date.now) {
     this.db = db
@@ -37,16 +42,38 @@ export class UsageStore {
   }
 
   record(event: UsageEvent) {
-    const day = utcDay(this.now())
-    this.db
-      .prepare(
-        `INSERT INTO usage_counts (day, event, count) VALUES (?, ?, 1)
-         ON CONFLICT (day, event) DO UPDATE SET count = count + 1`,
+    const key = `${utcDay(this.now())}\0${event}`
+    this.pending.set(key, (this.pending.get(key) ?? 0) + 1)
+  }
+
+  /** Persists buffered counts in a single transaction. Safe to call repeatedly. */
+  flush() {
+    if (this.pending.size === 0) return
+    const batch = [...this.pending.entries()]
+    this.pending.clear()
+    this.db.exec('BEGIN IMMEDIATE')
+    try {
+      const statement = this.db.prepare(
+        `INSERT INTO usage_counts (day, event, count) VALUES (?, ?, ?)
+         ON CONFLICT (day, event) DO UPDATE SET count = count + excluded.count`,
       )
-      .run(day, event)
+      for (const [key, delta] of batch) {
+        const sep = key.indexOf('\0')
+        statement.run(key.slice(0, sep), key.slice(sep + 1), delta)
+      }
+      this.db.exec('COMMIT')
+    } catch (error) {
+      this.db.exec('ROLLBACK')
+      // Restore deltas so a transient SQLITE_BUSY does not lose counts.
+      for (const [key, delta] of batch) {
+        this.pending.set(key, (this.pending.get(key) ?? 0) + delta)
+      }
+      throw error
+    }
   }
 
   summary(): UsageSummary {
+    this.flush()
     const now = this.now()
     const todayKey = utcDay(now)
     const weekStart = utcDay(now - 6 * DAY_MS)

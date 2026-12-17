@@ -88,6 +88,9 @@ export const MIGRATIONS: readonly string[] = [
      PRIMARY KEY (day, event)
    );`,
   `CREATE INDEX sessions_expires ON sessions (expires);`,
+  `CREATE INDEX magic_links_expires ON magic_links (expires);
+   CREATE INDEX daily_sessions_alltime ON daily_sessions (player_id, score)
+     WHERE puzzle = 'five' AND status = 'finished' AND flagged = 0;`,
 ]
 
 export function runMigrations(db: Database, migrations: readonly string[] = MIGRATIONS) {

@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { useCountdown } from './useCountdown'
 
 interface TimerProps {
@@ -19,11 +20,22 @@ export function TimerBar({
   warnFrom = 5,
   tick = false,
 }: TimerProps) {
-  const { left, seconds, low } = useCountdown({ deadline, pausedAt, warnFrom, tick })
+  const barRef = useRef<HTMLSpanElement>(null)
+  const { seconds, low } = useCountdown({
+    deadline,
+    pausedAt,
+    warnFrom,
+    tick,
+    onFrame: (left) => {
+      if (barRef.current) {
+        barRef.current.style.transform = `scaleX(${Math.min(1, Math.max(0, left / totalMs))})`
+      }
+    },
+  })
   return (
     <div className={`timer${low ? ' timer--low' : ''}`} role="timer" aria-live="off">
       <div className="timer__bar">
-        <span style={{ width: `${(left / totalMs) * 100}%` }} />
+        <span ref={barRef} />
       </div>
       <span className="timer__seconds">{seconds}s</span>
       <LowTimeNotice low={low} seconds={warnFrom} />
@@ -54,8 +66,19 @@ export function TimerRing({
   warnFrom = 10,
   tick = false,
 }: TimerProps) {
-  const { left, seconds, low } = useCountdown({ deadline, pausedAt, warnFrom, tick })
-  const share = Math.min(1, left / totalMs)
+  const ringRef = useRef<SVGCircleElement>(null)
+  const { seconds, low } = useCountdown({
+    deadline,
+    pausedAt,
+    warnFrom,
+    tick,
+    onFrame: (left) => {
+      if (ringRef.current) {
+        const share = Math.min(1, Math.max(0, left / totalMs))
+        ringRef.current.style.strokeDashoffset = String(RING_LENGTH * (1 - share))
+      }
+    },
+  })
   return (
     <div
       className={`timer-ring${low ? ' timer--low' : ''}`}
@@ -67,12 +90,12 @@ export function TimerRing({
       <svg viewBox="0 0 48 48" aria-hidden="true">
         <circle className="timer-ring__track" cx="24" cy="24" r={RING_RADIUS} />
         <circle
+          ref={ringRef}
           className="timer-ring__fill"
           cx="24"
           cy="24"
           r={RING_RADIUS}
           strokeDasharray={RING_LENGTH}
-          strokeDashoffset={RING_LENGTH * (1 - share)}
         />
       </svg>
       <span className="timer-ring__seconds">{seconds}</span>

@@ -219,6 +219,7 @@ function CenterProbe({ centerRef }: { centerRef: { current: (() => LonLat) | nul
  */
 function CameraFit({ shift }: { shift: ViewShift }) {
   const current = useRef({ ...shift })
+  const applied = useRef({ width: 0, height: 0, x: Number.NaN, y: Number.NaN, fov: Number.NaN })
   const invalidate = useThree((state) => state.invalidate)
   // A new shift needs a frame to start easing towards it.
   useEffect(() => invalidate(), [shift, invalidate])
@@ -232,21 +233,38 @@ function CameraFit({ shift }: { shift: ViewShift }) {
     current.current.x += (shift.x - current.current.x) * follow
     current.current.y += (shift.y - current.current.y) * follow
     const { x, y } = current.current
+    const centered = Math.abs(x) < 1e-3 && Math.abs(y) < 1e-3
+    const nextX = centered ? 0 : x
+    const nextY = centered ? 0 : y
 
-    if (Math.abs(x) < 1e-3 && Math.abs(y) < 1e-3) {
-      if (camera.view?.enabled) camera.clearViewOffset()
-    } else {
-      camera.setViewOffset(
-        size.width,
-        size.height,
-        -x * size.width,
-        y * size.height,
-        size.width,
-        size.height,
-      )
+    const prev = applied.current
+    const changed =
+      prev.width !== size.width ||
+      prev.height !== size.height ||
+      prev.fov !== fov ||
+      prev.x !== nextX ||
+      prev.y !== nextY
+    if (changed) {
+      if (centered) {
+        if (camera.view?.enabled) camera.clearViewOffset()
+      } else {
+        camera.setViewOffset(
+          size.width,
+          size.height,
+          -nextX * size.width,
+          nextY * size.height,
+          size.width,
+          size.height,
+        )
+      }
+      if (camera.fov !== fov) camera.fov = fov
+      camera.updateProjectionMatrix()
+      prev.width = size.width
+      prev.height = size.height
+      prev.fov = fov
+      prev.x = nextX
+      prev.y = nextY
     }
-    if (camera.fov !== fov) camera.fov = fov
-    camera.updateProjectionMatrix()
     // Keep drawing until the globe has glided into place.
     if (Math.abs(shift.x - x) > 5e-4 || Math.abs(shift.y - y) > 5e-4) invalidate()
   })

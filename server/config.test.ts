@@ -49,4 +49,26 @@ describe('config', () => {
       'https://play.example.com',
     )
   })
+
+  it('rejects invalid numeric limits, ports, and incomplete production Resend settings', () => {
+    expect(() => loadConfig({ PORT: 'abc' })).toThrow(/PORT/)
+    expect(() => loadConfig({ PORT: '70000' })).toThrow(/PORT/)
+    expect(() => loadConfig({ MAGIC_LINKS_PER_IP_PER_HOUR: 'ten' })).toThrow(
+      /MAGIC_LINKS_PER_IP_PER_HOUR/,
+    )
+    expect(() => loadConfig({ NEW_SESSIONS_PER_IP_PER_HOUR: '0' })).toThrow(
+      /NEW_SESSIONS_PER_IP_PER_HOUR/,
+    )
+    expect(() =>
+      loadConfig({ NODE_ENV: 'production', DAILY_SECRET: 'x'.repeat(32), RESEND_API_KEY: 're_1' }),
+    ).toThrow(/MAIL_FROM/)
+    expect(
+      loadConfig({
+        NODE_ENV: 'production',
+        DAILY_SECRET: 'x'.repeat(32),
+        RESEND_API_KEY: 're_1',
+        MAIL_FROM: 'Globetrot <hi@example.com>',
+      }).mailFrom,
+    ).toBe('Globetrot <hi@example.com>')
+  })
 })

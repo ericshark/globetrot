@@ -126,7 +126,7 @@ export class DailyService {
     const state = PUZZLE_RULES[puzzleId].start(this.seed(puzzleId, number), dateKey, now, this.geo)
     this.db
       .prepare(
-        `INSERT INTO daily_sessions (player_id, number, puzzle, state, status, last_event, started)
+        `INSERT OR IGNORE INTO daily_sessions (player_id, number, puzzle, state, status, last_event, started)
          VALUES (?, ?, ?, ?, 'open', ?, ?)`,
       )
       .run(playerId, number, puzzleId, JSON.stringify(state), now, now)
@@ -149,29 +149,38 @@ export class DailyService {
     const finished = rules.isFinished(next)
     const fast =
       (event as { type?: string }).type === 'submit' && now - row.last_event < SUSPICIOUS_MS
-    this.db
-      .prepare(
-        `UPDATE daily_sessions SET state = ?, status = ?, score = ?, last_event = ?,
-           flagged = flagged OR ?, finished = ?
-         WHERE player_id = ? AND number = ? AND puzzle = ?`,
-      )
-      .run(
-        JSON.stringify(next),
-        finished ? 'finished' : 'open',
-        finished ? rules.score(next) : null,
-        now,
-        fast ? 1 : 0,
-        finished ? now : null,
-        playerId,
-        number,
-        puzzleId,
-      )
-    if (puzzleId === 'five')
-      this.countCategoryAnswer(number, state as DailyState, next as DailyState)
+    const finalScore = finished ? rules.score(next) : null
+    this.db.exec('BEGIN IMMEDIATE')
+    try {
+      this.db
+        .prepare(
+          `UPDATE daily_sessions SET state = ?, status = ?, score = ?, last_event = ?,
+             flagged = flagged OR ?, finished = ?
+           WHERE player_id = ? AND number = ? AND puzzle = ?`,
+        )
+        .run(
+          JSON.stringify(next),
+          finished ? 'finished' : 'open',
+          finalScore,
+          now,
+          fast ? 1 : 0,
+          finished ? now : null,
+          playerId,
+          number,
+          puzzleId,
+        )
+      if (puzzleId === 'five') {
+        this.countCategoryAnswer(number, state as DailyState, next as DailyState)
+      }
+      this.db.exec('COMMIT')
+    } catch (error) {
+      this.db.exec('ROLLBACK')
+      throw error
+    }
     return this.respond(
       number,
       puzzleId,
-      { status: finished ? 'finished' : 'open', score: finished ? rules.score(next) : null },
+      { status: finished ? 'finished' : 'open', score: finalScore },
       next,
       true,
     )

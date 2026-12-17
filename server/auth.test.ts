@@ -383,6 +383,18 @@ describe('oauth', () => {
     expect((await ana.request('/api/session', { body: {} })).json.account).toBeNull()
   })
 
+  it('creates an anonymous session on OAuth start when the browser has none yet', async () => {
+    const fresh = browser()
+    const { response, state } = await start(fresh)
+    expect(response.status).toBe(302)
+    expect(fresh.cookies.get('wg_session')).toBeTruthy()
+    const done = await fresh.request(`/api/auth/google/callback?code=ok&state=${state}`)
+    expect(done.response.headers.get('location')).toBe('http://play.test/#/settings?signin=ok')
+    expect((await fresh.request('/api/session', { body: {} })).json.account).toEqual({
+      email: 'ana@example.com',
+    })
+  })
+
   it('does not link accounts through an unverified email', async () => {
     const ana = browser()
     await ana.request('/api/session', { body: {} })
@@ -410,7 +422,7 @@ describe('deleting data', () => {
     expect((await ana.request('/api/me', { method: 'DELETE' })).status).toBe(200)
 
     const db = new DatabaseSync(join(dir, 'test.sqlite'), { readOnly: true })
-    for (const table of ['accounts', 'players', 'profiles', 'sessions']) {
+    for (const table of ['accounts', 'players', 'profiles', 'sessions', 'magic_links']) {
       expect(db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get()).toEqual({ n: 0 })
     }
     db.close()
@@ -518,10 +530,12 @@ describe('guest cleanup', () => {
     ).run(played.player.id)
 
     // Too new to remove, even when forgotten.
+    store.createMagicLink('expired@example.com')
     expect(store.pruneAnonymous()).toBe(0)
     time += 25 * 3_600_000
     // Their sessions expire after 180 days; the active one is kept until then.
     expect(store.pruneAnonymous()).toBe(1)
+    expect(db.prepare('SELECT COUNT(*) AS n FROM magic_links').get()).toEqual({ n: 0 })
     const ids = db
       .prepare('SELECT id FROM players ORDER BY id')
       .all()

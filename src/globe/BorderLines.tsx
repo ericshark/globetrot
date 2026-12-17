@@ -5,7 +5,7 @@ import { BufferGeometry, Float32BufferAttribute, type LineBasicMaterial, type Ve
 import { loadBorders, type BorderLinesData } from '../geo/borders'
 import { MAX_CAMERA_DISTANCE } from './constants'
 import { lonLatToVector3 } from './coords3d'
-import { isAutomated } from './textures'
+import { prefersSmallTextures } from './textures'
 
 /** Between the lat/lon grid (1.001) and the country paint overlay (1.002). */
 const BORDER_CORE_RADIUS = 1.0016
@@ -21,11 +21,13 @@ const MAX_STEP_DEG = 1.5
  */
 export function BorderLines({ night = false }: { night?: boolean }) {
   const invalidate = useThree((state) => state.invalidate)
+  const maxTextureSize = useThree((state) => state.gl.capabilities.maxTextureSize)
   const [data, setData] = useState<BorderLinesData | null>(null)
   const haloRef = useRef<ComponentRef<typeof Line>>(null)
   const coreMatRef = useRef<LineBasicMaterial>(null)
-  // Fat-line instanced quads (Line2) cost tens of thousands of triangles per frame in software WebGL.
-  const showHalo = !isAutomated()
+  // Fat-line instanced quads (Line2) add ~27k triangles per frame; skip on phones, small GPUs,
+  // and software WebGL where the crisp core hairline alone is much smoother.
+  const showHalo = useMemo(() => !prefersSmallTextures(maxTextureSize), [maxTextureSize])
 
   useEffect(() => {
     let cancelled = false

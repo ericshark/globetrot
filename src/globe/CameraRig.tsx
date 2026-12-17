@@ -8,6 +8,7 @@ import { lonLatToVector3 } from './coords3d'
 const FLIGHT_DURATION_MS = 1100
 /** Even with reduced motion the camera glides briefly, so the jump is not disorienting. */
 const REDUCED_FLIGHT_DURATION_MS = 250
+const stepQuat = new Quaternion()
 
 export interface CameraFocus {
   /** Changes whenever a new flight should start, even to the same place. */
@@ -60,9 +61,9 @@ export function CameraRig({ focus }: { focus: CameraFocus | null }) {
 
     const t = Math.min(1, (performance.now() - active.startedAt) / duration)
     const eased = t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2
-    const step = new Quaternion().slerp(active.rotation, eased)
+    stepQuat.identity().slerp(active.rotation, eased)
     const distance = active.fromDistance + (active.toDistance - active.fromDistance) * eased
-    camera.position.copy(active.from).applyQuaternion(step).multiplyScalar(distance)
+    camera.position.copy(active.from).applyQuaternion(stepQuat).multiplyScalar(distance)
     camera.lookAt(0, 0, 0)
 
     if (t >= 1) {

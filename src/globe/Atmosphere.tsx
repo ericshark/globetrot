@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useState } from 'react'
 import { AdditiveBlending, BackSide, Color } from 'three'
 
 const vertexShader = /* glsl */ `
@@ -43,7 +43,12 @@ const ATMOSPHERE_COLOR = '#5aa9ff'
 
 /** @param tint overrides the glow colour, e.g. a cooler blue for the night globe. */
 export function Atmosphere({ tint = ATMOSPHERE_COLOR }: { tint?: string }) {
-  const color = useMemo(() => new Color(tint), [tint])
+  const [haloUniforms] = useState(() => ({ color: { value: new Color(tint) } }))
+  const [hazeUniforms] = useState(() => ({ color: { value: new Color(tint) } }))
+  useEffect(() => {
+    haloUniforms.color.value.set(tint)
+    hazeUniforms.color.value.set(tint)
+  }, [tint, haloUniforms, hazeUniforms])
   return (
     <>
       <mesh scale={HALO_RADIUS}>
@@ -51,7 +56,7 @@ export function Atmosphere({ tint = ATMOSPHERE_COLOR }: { tint?: string }) {
         <shaderMaterial
           vertexShader={vertexShader}
           fragmentShader={haloFragmentShader}
-          uniforms={{ color: { value: color } }}
+          uniforms={haloUniforms}
           side={BackSide}
           blending={AdditiveBlending}
           transparent
@@ -63,7 +68,7 @@ export function Atmosphere({ tint = ATMOSPHERE_COLOR }: { tint?: string }) {
         <shaderMaterial
           vertexShader={vertexShader}
           fragmentShader={hazeFragmentShader}
-          uniforms={{ color: { value: color } }}
+          uniforms={hazeUniforms}
           blending={AdditiveBlending}
           transparent
           depthWrite={false}

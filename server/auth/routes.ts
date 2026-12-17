@@ -3,6 +3,7 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { getConnInfo } from '@hono/node-server/conninfo'
 import { normalizeProfile } from '../../src/game/profile/profile'
 import type { AppContext } from '../app'
+import { describeError, log } from '../log'
 import { clientIp } from '../security'
 import { checkNickname } from './nickname'
 import { generateCodeVerifier, generateState, type OAuthProviderId } from './oauth'
@@ -35,6 +36,7 @@ export function authRoutes(
   const perEmail = new RateLimiter(3, 15 * 60_000, now)
   const perIp = new RateLimiter(config.magicLinksPerIpPerHour, 60 * 60_000, now)
   const magicVerifies = new RateLimiter(30, 15 * 60_000, now)
+  const oauthStarts = new RateLimiter(30, 15 * 60_000, now)
   const newSessions = new RateLimiter(config.newSessionsPerIpPerHour, 60 * 60_000, now)
   const nicknameChanges = new RateLimiter(10, 60_000, now)
   const ipOf = (c: Context) => clientIp(c.req.header(), getConnInfo(c).remote.address, config)
@@ -131,7 +133,8 @@ export function authRoutes(
         subject: 'Your Globetrot sign-in link',
         text: `Open this link to sign in to Globetrot. It works once and expires in 15 minutes.\n\n${config.publicOrigin}/#/signin/${token}\n\nIf you did not ask for this, ignore this email.`,
       })
-    } catch {
+    } catch (error) {
+      log('error', 'auth.mail_failed', describeError(error))
       return c.json({ error: 'The email could not be sent. Try again later.' }, 502)
     }
     // The same answer whether or not the address has an account.
@@ -158,6 +161,18 @@ export function authRoutes(
   api.get('/auth/:provider/start', (c) => {
     const provider = oauth.get(c.req.param('provider') as OAuthProviderId)
     if (!provider) return c.json({ error: 'That sign-in is not available.' }, 404)
+    const ip = ipOf(c)
+    if (!oauthStarts.take(ip)) {
+      return c.json({ error: 'Too many sign-in attempts. Try again later.' }, 429)
+    }
+    // Ensure the browser holds a session cookie before leaving for the provider, so the callback
+    // can always attach the account even when the player opened the link directly.
+    if (!signedIn(c)) {
+      if (!newSessions.take(ip)) {
+        return c.json({ error: 'Too many new sessions. Try later.' }, 429)
+      }
+      setSession(c, store.startAnonymous().token)
+    }
     const state = generateState()
     const verifier = generateCodeVerifier()
     setCookie(
@@ -208,7 +223,8 @@ export function authRoutes(
         },
       })
       setSession(c, store.signIn(current.token, current.player, account.id).token)
-    } catch {
+    } catch (error) {
+      log('error', 'auth.oauth_failed', { provider: provider.id, ...describeError(error) })
       return failure('failed')
     }
     clearOAuth()

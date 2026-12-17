@@ -9,8 +9,10 @@ COPY . .
 # Shown on the privacy page; Vite reads it at build time (heroku.yml passes it as a build arg).
 ARG VITE_PRIVACY_CONTACT
 RUN npm run build
-# Leave only what the server needs at run time.
-RUN npm prune --omit=dev
+# Leave only what the server needs at run time (strip dev deps and browser-only 3D/React bundles
+# already compiled into dist/).
+RUN npm prune --omit=dev && \
+    npm uninstall --offline --no-save --ignore-scripts three @react-three/drei @react-three/fiber react react-dom
 
 FROM node:24-slim AS run
 ENV NODE_ENV=production \

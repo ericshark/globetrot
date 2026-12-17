@@ -34,10 +34,23 @@ export default defineConfig(({ isSsrBuild }) => ({
         codeSplitting: {
           groups: [
             // React is needed straight away; keeping it apart lets the 3D chunk load later.
-            { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+            {
+              name: 'react',
+              test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+              priority: 30,
+            },
             {
               name: 'three',
               test: /node_modules[\\/](three|@react-three|three-stdlib|troika-[\w-]+|meshline|camera-controls|maath|@monogrid|detect-gpu|stats-gl|its-fine|suspend-react|zustand)[\\/]/,
+              priority: 25,
+            },
+            // Merge tiny shared UI/geo/net helpers into one chunk so SW precache and HTTP/2 do
+            // not juggle dozens of sub-kilobyte files, while keeping lazy screens and modes split.
+            {
+              name: 'shared',
+              test: /[\\/]src[\\/](ui|geo|net|audio|globe|game[\\/]profile|game[\\/]core)[\\/]/,
+              minShareCount: 3,
+              priority: 10,
             },
           ],
         },

@@ -17,7 +17,11 @@ export function LoadingOverlay({
   const stageOnly = canBrowse && !error
 
   return (
-    <div className={stageOnly ? 'loading loading--stage' : 'loading'} role="status">
+    <div
+      key={stageOnly ? 'stage' : 'full'}
+      className={stageOnly ? 'loading loading--stage' : 'loading'}
+      role="status"
+    >
       {error ? (
         <>
           <p className="error">Could not load the game: {error}</p>

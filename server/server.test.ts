@@ -263,7 +263,7 @@ describe('http', () => {
     const { mkdtempSync, mkdirSync, rmSync, writeFileSync } = await import('node:fs')
     const { tmpdir } = await import('node:os')
     const { join } = await import('node:path')
-    const { brotliCompressSync } = await import('node:zlib')
+    const { brotliCompressSync, gzipSync } = await import('node:zlib')
     const dist = mkdtempSync(join(tmpdir(), 'wg-dist-'))
     mkdirSync(join(dist, 'data'))
     mkdirSync(join(dist, 'textures'))
@@ -273,6 +273,7 @@ describe('http', () => {
     const json = JSON.stringify({ countries: 'x'.repeat(5000) })
     writeFileSync(join(dist, 'data', 'countries.json'), json)
     writeFileSync(join(dist, 'data', 'countries.json.br'), brotliCompressSync(Buffer.from(json)))
+    writeFileSync(join(dist, 'data', 'countries.json.gz'), gzipSync(Buffer.from(json)))
     writeFileSync(join(dist, 'textures', 'earth.webp'), 'pretend image')
     writeFileSync(join(dist, 'fonts', 'demo.woff2'), 'pretend font')
     writeFileSync(join(dist, 'flags', 'xx.svg'), '<svg/>')
@@ -291,9 +292,31 @@ describe('http', () => {
       expect(packed.headers.get('content-encoding')).toBe('br')
       expect(packed.headers.get('content-type')).toMatch(/json/)
       expect(packed.headers.get('cache-control')).toMatch(/immutable/)
+      const etag = packed.headers.get('etag')
+      expect(etag).toBeTruthy()
       expect(await packed.text()).toBe(json)
 
-      // Without brotli support the plain file is served.
+      // Conditional GET returns 304 Not Modified; HEAD returns compressed headers without a body.
+      const notModified = await fetch(`${base}/data/countries.json?v=abc`, {
+        headers: { 'accept-encoding': 'br', 'if-none-match': etag! },
+      })
+      expect(notModified.status).toBe(304)
+      const head = await fetch(`${base}/data/countries.json?v=abc`, {
+        method: 'HEAD',
+        headers: { 'accept-encoding': 'br' },
+      })
+      expect(head.status).toBe(200)
+      expect(head.headers.get('content-encoding')).toBe('br')
+      expect(await head.text()).toBe('')
+
+      // Clients accepting only gzip receive the precompressed .gz file.
+      const gzipped = await fetch(`${base}/data/countries.json?v=abc`, {
+        headers: { 'accept-encoding': 'gzip' },
+      })
+      expect(gzipped.headers.get('content-encoding')).toBe('gzip')
+      expect(await gzipped.text()).toBe(json)
+
+      // Without brotli or gzip support the plain file is served.
       const plain = await fetch(`${base}/data/countries.json`, {
         headers: { 'accept-encoding': 'identity' },
       })
@@ -304,11 +327,12 @@ describe('http', () => {
       expect(
         (await fetch(`${base}/textures/earth.webp?v=abc`)).headers.get('cache-control'),
       ).toMatch(/immutable/)
-      for (const path of ['/fonts/demo.woff2', '/flags/xx.svg']) {
-        const asset = await fetch(`${base}${path}`)
-        expect(asset.status).toBe(200)
-        expect(asset.headers.get('cache-control')).toBe('public, max-age=3600')
-      }
+      const font = await fetch(`${base}/fonts/demo.woff2`)
+      expect(font.status).toBe(200)
+      expect(font.headers.get('cache-control')).toMatch(/immutable/)
+      const flag = await fetch(`${base}/flags/xx.svg`)
+      expect(flag.status).toBe(200)
+      expect(flag.headers.get('cache-control')).toBe('public, max-age=3600')
       expect((await fetch(`${base}/flags/xx.svg?v=abc`)).headers.get('cache-control')).toMatch(
         /immutable/,
       )

@@ -43,67 +43,121 @@ interface Ranked {
 
 const PUZZLES: readonly DailyPuzzle[] = ['five', 'mystery', 'route']
 
-function shape(all: Ranked[], playerId: string | null, rounding = 0): Board {
-  const rank = (index: number) => index + 1
+interface CachedSnapshot {
+  version: string
+  topRows: (Omit<BoardRow, 'you'> & { playerId: string })[]
+  byPlayer: Map<string, { rank: number; value: number; count?: number; percentile?: number }>
+  total: number
+}
+
+const MAX_CACHED_BOARDS = 16
+
+function buildSnapshot(all: Ranked[], version: string, rounding = 0): CachedSnapshot {
   const factor = 10 ** rounding
   const round = (n: number) => Math.round(n * factor) / factor
-  const rows = all.slice(0, BOARD_SIZE).map((row, index) => ({
-    rank: rank(index),
+  const total = all.length
+  const topRows = all.slice(0, BOARD_SIZE).map((row, index) => ({
+    playerId: row.player_id,
+    rank: index + 1,
     name: row.nickname ?? 'Guest',
     value: round(row.value),
     count: row.count,
-    you: row.player_id === playerId,
   }))
-  const mine = playerId ? all.findIndex((row) => row.player_id === playerId) : -1
-  const me =
-    mine < 0
-      ? null
-      : {
-          rank: rank(mine),
-          value: round(all[mine].value),
-          count: all[mine].count,
-          // The share of other players this one finished ahead of.
-          percentile:
-            all.length > 1
-              ? Math.round(
-                  (all.filter((row) => row.value < all[mine].value).length / (all.length - 1)) *
-                    100,
-                )
-              : undefined,
-        }
-  return { rows, me, total: all.length }
+  const byPlayer = new Map<
+    string,
+    { rank: number; value: number; count?: number; percentile?: number }
+  >()
+  // `all` is sorted descending by `value`, so one reverse pass computes exact strictly-lower counts in O(n).
+  let strictlyLower = 0
+  for (let i = total - 1; i >= 0; i--) {
+    if (i < total - 1 && all[i].value !== all[i + 1].value) {
+      strictlyLower = total - 1 - i
+    }
+    const row = all[i]
+    byPlayer.set(row.player_id, {
+      rank: i + 1,
+      value: round(row.value),
+      count: row.count,
+      percentile: total > 1 ? Math.round((strictlyLower / (total - 1)) * 100) : undefined,
+    })
+  }
+  return { version, topRows, byPlayer, total }
+}
+
+function project(snapshot: CachedSnapshot, playerId: string | null): Board {
+  return {
+    rows: snapshot.topRows.map(({ playerId: id, ...row }) => ({
+      ...row,
+      you: id === playerId,
+    })),
+    me: playerId ? (snapshot.byPlayer.get(playerId) ?? null) : null,
+    total: snapshot.total,
+  }
 }
 
 /** Flagged results (moves faster than a person can make them) never reach a board. */
 export class Leaderboards {
   private readonly db: AppContext['db']
+  private readonly cache = new Map<string, CachedSnapshot>()
 
   constructor(db: AppContext['db']) {
     this.db = db
   }
 
+  /**
+   * Cheap database change fingerprint covering both in-process mutations (`total_changes()`) and
+   * external connection writes (`PRAGMA data_version`), so cached boards are never stale.
+   */
+  private dbVersion(): string {
+    const ext = (this.db.prepare('PRAGMA data_version').get() as { data_version: number })
+      .data_version
+    const local = (this.db.prepare('SELECT total_changes() AS n').get() as { n: number }).n
+    return `${ext}:${local}`
+  }
+
+  private cached(key: string, load: () => Ranked[]): CachedSnapshot {
+    const version = this.dbVersion()
+    const hit = this.cache.get(key)
+    if (hit && hit.version === version) return hit
+    const snapshot = buildSnapshot(load(), version)
+    if (this.cache.size >= MAX_CACHED_BOARDS) {
+      const oldest = this.cache.keys().next().value
+      if (oldest !== undefined) this.cache.delete(oldest)
+    }
+    this.cache.set(key, snapshot)
+    return snapshot
+  }
+
   daily(puzzle: DailyPuzzle, number: number, playerId: string | null): Board {
-    const rows = this.db
-      .prepare(
-        `SELECT s.player_id, p.nickname, s.score AS value FROM daily_sessions s
-           JOIN players p ON p.id = s.player_id
-          WHERE s.number = ? AND s.puzzle = ? AND s.status = 'finished' AND s.flagged = 0
-          ORDER BY s.score DESC, s.finished ASC`,
-      )
-      .all(number, puzzle) as unknown as Ranked[]
-    return shape(rows, playerId)
+    const snapshot = this.cached(
+      `daily:${puzzle}:${number}`,
+      () =>
+        this.db
+          .prepare(
+            `SELECT s.player_id, p.nickname, s.score AS value FROM daily_sessions s
+               JOIN players p ON p.id = s.player_id
+              WHERE s.number = ? AND s.puzzle = ? AND s.status = 'finished' AND s.flagged = 0
+              ORDER BY s.score DESC, s.finished ASC`,
+          )
+          .all(number, puzzle) as unknown as Ranked[],
+    )
+    return project(snapshot, playerId)
   }
 
   duel(playerId: string | null): Board {
-    const rows = this.db
-      .prepare(
-        `SELECT r.player_id, p.nickname, r.rating AS value, r.games AS count FROM ratings r
-           JOIN players p ON p.id = r.player_id
-          WHERE r.games >= ?
-          ORDER BY r.rating DESC, r.games DESC`,
-      )
-      .all(MIN_DUEL_GAMES) as unknown as Ranked[]
-    const board = shape(rows, playerId)
+    const snapshot = this.cached(
+      'duel',
+      () =>
+        this.db
+          .prepare(
+            `SELECT r.player_id, p.nickname, r.rating AS value, r.games AS count FROM ratings r
+               JOIN players p ON p.id = r.player_id
+              WHERE r.games >= ?
+              ORDER BY r.rating DESC, r.games DESC`,
+          )
+          .all(MIN_DUEL_GAMES) as unknown as Ranked[],
+    )
+    const board = project(snapshot, playerId)
     if (playerId && !board.me) {
       const own = this.db.prepare('SELECT games FROM ratings WHERE player_id = ?').get(playerId) as
         { games: number } | undefined
@@ -113,16 +167,20 @@ export class Leaderboards {
   }
 
   allTime(playerId: string | null): Board {
-    const rows = this.db
-      .prepare(
-        `SELECT s.player_id, p.nickname, AVG(s.score) AS value, COUNT(*) AS count
-           FROM daily_sessions s JOIN players p ON p.id = s.player_id
-          WHERE s.puzzle = 'five' AND s.status = 'finished' AND s.flagged = 0
-          GROUP BY s.player_id HAVING COUNT(*) >= ?
-          ORDER BY value DESC, count DESC`,
-      )
-      .all(MIN_ALLTIME_PLAYS) as unknown as Ranked[]
-    const board = shape(rows, playerId)
+    const snapshot = this.cached(
+      'alltime',
+      () =>
+        this.db
+          .prepare(
+            `SELECT s.player_id, p.nickname, AVG(s.score) AS value, COUNT(*) AS count
+               FROM daily_sessions s JOIN players p ON p.id = s.player_id
+              WHERE s.puzzle = 'five' AND s.status = 'finished' AND s.flagged = 0
+              GROUP BY s.player_id HAVING COUNT(*) >= ?
+              ORDER BY value DESC, count DESC`,
+          )
+          .all(MIN_ALLTIME_PLAYS) as unknown as Ranked[],
+    )
+    const board = project(snapshot, playerId)
     if (playerId && !board.me) {
       const own = this.db
         .prepare(

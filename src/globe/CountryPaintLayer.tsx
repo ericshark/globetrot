@@ -1,6 +1,6 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { geoCentroid, geoCircle, geoEquirectangular, geoPath } from 'd3-geo'
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { CanvasTexture, MeshBasicMaterial, SRGBColorSpace } from 'three'
 import type { CountryIndex } from '../geo/countries'
 import { easeOutCubic, useReducedMotion } from '../ui/motion'
@@ -32,22 +32,27 @@ export function CountryPaintLayer({ countries, paints, effect = 'fade' }: Countr
   const invalidate = useThree((state) => state.invalidate)
   const pulse = effect === 'pulse'
   const small = useMemo(() => prefersSmallTextures(maxTextureSize), [maxTextureSize])
+  // Lazily allocate the 2048/4096 px canvas and WebGL texture only once this layer has paints to
+  // draw, avoiding ~80 MB of startup memory on browsing screens (Home, Settings, Learn).
+  const [activated, setActivated] = useState(() => paints.length > 0)
+  if (paints.length > 0 && !activated) setActivated(true)
   const surface = useMemo(() => {
+    if (!activated) return null
     const width = pulse || small ? SMALL_OVERLAY_WIDTH : MAX_OVERLAY_WIDTH
     return new PaintSurface(Math.min(width, maxTextureSize))
-  }, [maxTextureSize, pulse, small])
-  useEffect(() => () => surface.dispose(), [surface])
+  }, [activated, maxTextureSize, pulse, small])
+  useEffect(() => () => surface?.dispose(), [surface])
 
   // New paints fade in, so a reveal lands softly instead of popping.
   const material = useRef<MeshBasicMaterial>(null)
   const changedAt = useRef(0)
   const reducedMotion = useReducedMotion()
   useLayoutEffect(() => {
-    if (surface.paint(countries, paints)) {
+    if (surface && surface.paint(countries, paints)) {
       changedAt.current = performance.now()
       invalidate()
     }
-  })
+  }, [countries, paints, surface, invalidate])
   useFrame(({ invalidate: next }) => {
     if (!material.current) return
     const elapsed = performance.now() - changedAt.current
@@ -60,6 +65,8 @@ export function CountryPaintLayer({ countries, paints, effect = 'fade' }: Countr
     // Fades and pulses need a frame each until they are done.
     if (elapsed < (pulse ? PULSE_MS : FADE_IN_MS)) next()
   })
+
+  if (!surface) return null
 
   return (
     <mesh

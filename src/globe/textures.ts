@@ -19,6 +19,23 @@ export function textureUrl(surface: Surface, small: boolean): string {
 }
 
 /**
+ * Starts downloading the day Earth texture before Three.js and WebGL finish initializing,
+ * avoiding a ~500 ms startup waterfall. Uses the same device heuristic as `prefersSmallTextures`
+ * (assuming an 8K-capable desktop GPU unless the device is coarse-pointer, low-memory, or automated).
+ */
+export function preloadDayTexture(): void {
+  if (typeof document === 'undefined') return
+  const small = prefersSmallTextures(8192)
+  const href = textureUrl('day', small)
+  if (document.head.querySelector(`link[rel="preload"][href="${href}"]`)) return
+  const link = document.createElement('link')
+  link.rel = 'preload'
+  link.as = 'image'
+  link.href = href
+  document.head.appendChild(link)
+}
+
+/**
  * Browser automation (end-to-end tests) renders WebGL in software, where a full-resolution
  * globe is painfully slow; tests check behaviour, not pixels.
  */

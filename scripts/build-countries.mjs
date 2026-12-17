@@ -80,7 +80,9 @@ const features = collection.features.map((feature) => {
   // d3-geo treats a polygon whose rings wind the "wrong" way as covering the rest of the sphere.
   if (geoArea(feature) > 2 * Math.PI) reverseRings(feature.geometry)
 
-  const areaKm2 = geoArea(feature) * EARTH_RADIUS_KM ** 2
+  const area = geoArea(feature)
+  const areaKm2 = area * EARTH_RADIUS_KM ** 2
+  const [[w, s], [e, n]] = geoBounds(feature)
   return {
     type: 'Feature',
     properties: {
@@ -90,10 +92,16 @@ const features = collection.features.map((feature) => {
       status: place?.status ?? null,
       region: place?.region ?? feature.properties.CONTINENT,
       isMicro: areaKm2 < MICRO_AREA_KM2,
+      bounds: [
+        [round(w), round(s)],
+        [round(e), round(n)],
+      ],
+      area: Math.round(area * 1e9) / 1e9,
     },
     geometry: feature.geometry,
   }
 })
+features.sort((a, b) => a.properties.area - b.properties.area)
 
 if (missing.size > 0) {
   throw new Error(`Places with no geometry: ${[...missing].join(', ')}`)
